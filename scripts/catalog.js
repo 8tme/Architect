@@ -27,8 +27,20 @@ export function catalog() {
       seen.add(key)
     }
     const chars = body.replace(/\s|https?:\S+/g,'').length
-    assert(chars >= 750 && /^## .*落地/m.test(body) && /^## .*追问/m.test(body) && /\]\(https:\/\//.test(body), '请补足解析、落地方案、追问与参考资料')
-    return {...meta, slot, body, number: i+1, minutes: Math.ceil(chars/245)}
+    assert(validText(meta.focus), '缺少核心考点')
+    if (meta.reference) assert(validText(meta.reference.point) && /^https:\/\//.test(meta.reference.url), '面经参考缺少考点或链接')
+    const [analysis, practice] = body.split(/^## 面试追问\s*$/m)
+    assert(chars >= 1100 && /^## .*落地/m.test(analysis) && practice && /\]\(https:\/\//.test(practice), '请补足解析、落地方案、追问与参考资料')
+    const blocks = practice.trim().split(/\n\s*\n/)
+    const sources = blocks.pop()
+    assert(/\]\(https:\/\//.test(sources), '请将参考链接单列在最后一段')
+    const questions = blocks.map(block => {
+      const match = block.match(/^\*\*(.+？)\*\*\s+(.+)$/)
+      assert(match && match[2].length > 30, '追问格式或解析不完整')
+      return {question:match[1], answer:match[2]}
+    })
+    assert(new Set(questions.map(q=>q.question)).size >= 4, '需要四道不同的追问，最后一道为场景迁移')
+    return {...meta, slot, body:analysis.trim(), questions, sources, number: i+1, minutes: Math.ceil(chars/245)}
   })
   for (let i = 1; i < posts.length; i++) {
     if(offset(posts[i-1].slot, 1) !== posts[i].slot) throw Error('排期缺失 ' + offset(posts[i-1].slot, 1))

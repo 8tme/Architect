@@ -206,3 +206,32 @@ aside button {margin-top:25px}
  .list time {left:63px}
  .grid {grid-template-columns:1fr}
 }
+.focus {font-size:15px;color:var(--sub);margin-top:24px;line-height:1.8}
+.focus b {white-space:nowrap;margin-right:12px;color:var(--blue)}
+.outline {display:none}
+#matches small {display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.practice {display:flex;align-items:center;justify-content:space-between;margin:35px 0 16px}
+.practice h2 {margin:0}
+#toggle {font-size:14px;color:var(--blue)}
+.follow {border-top:1px solid var(--line);scroll-margin-top:28px}
+.follow:target {background:var(--paper)}
+summary {cursor:pointer}
+.follow summary {display:flex;align-items:center;gap:14px;list-style:none;font-size:16px;font-weight:600;line-height:1.65;padding:18px 0}
+.follow summary::-webkit-details-marker {display:none}
+.follow summary:hover {color:var(--blue)}
+.follow small {white-space:nowrap;font-weight:500;font-size:13px;color:var(--blue);background:var(--paper);border-radius:5px;min-width:54px;text-align:center;padding:2px 6px}
+.follow .icon {margin-left:auto;color:var(--muted)}
+.follow[open] .icon {transform:rotate(180deg)}
+.follow p {margin:0 26px 22px 68px;color:var(--sub);font-size:16px}
+.refs {font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:20px}
+.refs p {margin-bottom:5px}
+aside {max-height:calc(100vh - 60px);overflow:auto}
+@media(max-width:900px){
+ .outline {display:block;margin-top:18px;font-size:15px;color:var(--sub)}
+ .outline a {display:block;padding:7px 14px}
+ .prose {margin-top:16px}
+ .follow summary {font-size:15px;gap:9px}
+ .follow p {margin:0 0 18px}
+}
+.focus a {color:var(--blue);display:inline-block;font-size:14px}
+.focus a:hover {text-decoration:underline}

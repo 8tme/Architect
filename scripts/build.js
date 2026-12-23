@@ -26,8 +26,7 @@ const day = p => p.slot.slice(0,10).replaceAll('-','.')
 const marks = (p,label=false) => `<button class="save ${label?'btn':''}" aria-label="收藏" aria-pressed="false" data-save="${p.slug}">${icon('bookmark')}${label?'<span>收藏</span>':''}</button>`
 const meta = p => `<div class="meta">${[p.category,...p.tags].map(x=>'<span>'+esc(x)+'</span>').join('')}<small>${icon('clock')}${p.minutes} 分钟阅读</small></div>`
 const link = p => './'+p.slug+'.html'
-const search = posts.map(p=>({slug:p.slug,title:p.title,category:p.category,tags:p.tags}))
-write('search.json',JSON.stringify(search))
+const search = []
 const brand = '<a class="brand" href="./"><img src="./logo.svg" alt="" width="35" height="35">Architect</a>'
 const pages = [['./','每日一题'],['./library.html','全部题库'],['./saved.html','我的收藏']]
 function shell(title,content,page=-1) {
@@ -45,7 +44,7 @@ function shell(title,content,page=-1) {
 <a href="https://github.com/8tme/Architect" aria-label="GitHub 仓库" target="_blank" rel="noopener">${icon('github')}</a></div></div></header>
 <main class="wrap">${content}</main>
 <footer class="wrap"><span>Architect · 前端架构师面试题</span>北京时间 08:00 / 20:00 更新</footer>
-<dialog aria-label="搜索题目"><form method="dialog">${icon('search')}<input autocomplete="off" type="search" aria-label="关键词" placeholder="搜索题目、方向或标签" autofocus><button type="button" id="close" aria-label="关闭">${icon('x')}</button></form><div id="matches"></div></dialog>
+<dialog aria-label="搜索题目"><form method="dialog">${icon('search')}<input autocomplete="off" type="search" aria-label="关键词" placeholder="搜索题目、考点、正文或追问" autofocus><button type="button" id="close" aria-label="关闭">${icon('x')}</button></form><div id="matches"></div></dialog>
 <div role="status" id="toast"></div></body></html>`
 }
 function hero(p) {
@@ -60,7 +59,7 @@ function hero(p) {
 function row(p) {
  return `<article data-category="${esc(p.category)}" data-id="${p.slug}">${thumbnail(p.category)}
  <div class="info"><h3><a href="${link(p)}">${esc(p.title)}</a></h3>${meta(p)}</div>
- <time class="${isAM(p)?'am':'pm'}" datetime="${p.slot.slice(0,10)}T${p.slot.slice(-2)}:00:00+08:00">${icon(isAM(p)?'sun':'moon')}${day(p)}</time>${marks(p)}</article>`
+ <time class="${isAM(p)?'am':'pm'}" datetime="${p.slot.slice(0,10)}T${p.slot.slice(-2)}:00:00+08:00">${icon(isAM(p)?'sun':'moon')}${p.backfill?'补录 ':''}${day(p)}</time>${marks(p)}</article>`
 }
 for(const [i,[url,title]] of pages.entries()) {
  const items = i===0 ? posts.slice(1) : posts
@@ -76,18 +75,38 @@ for(const [i,[url,title]] of pages.entries()) {
  </section>`,i))
 }
 for(const [i,p] of posts.entries()){
+ const sections=p.body.split(/^## /m).map((block,i)=>{
+   const [label,...lines]=block.trim().split('\n')
+   return {id:i?'part-'+i:'prompt',label:i?label:'题干',text:i?lines.join(' '):block}
+ })
+ const {slug,title,category,tags,focus}=p
+ const practice=p.questions.map(({question,answer},n)=>{
+   const id='follow-'+(n+1)
+   sections.push({id,label:question,text:answer})
+   return `<details class="follow" id="${id}"><summary><small>${n===p.questions.length-1?'迁移':'追问 '+(n+1)}</small>${esc(question)}${icon('chevron-down')}</summary><p>${md.renderInline(answer)}</p></details>`
+ }).join('')
+ search.push({slug,title,category,tags,focus,sections})
  const headings=[]
  const html=md.render(p.body).replace(/<h2>(.*?)<\/h2>/g,(_,t)=>{
    headings.push(t)
    return `<h2 id="part-${headings.length}">${t}</h2>`
  })
+ headings.push('面试追问')
+ const outline=headings.map((t,i)=>`<a href="#part-${i+1}">${t}</a>`).join('')
+ const ref=p.reference
+ const source=ref?`<p><a href="${esc(ref.url)}">公开面经</a>中涉及${esc(ref.point)}。面经来自社区分享，具体场景、解答和追问由本站编写。</p>`:''
  const neighbor=(other,dir)=>other?`<a href="${link(other)}"><small>${dir}一题</small>${esc(other.title)}</a>`:'<span></span>'
  write(p.slug+'.html',shell(p.title,`
  <a class="back" href="./library.html">${icon('chevron-left')} 全部题库</a>
- <div class="reader"><div><div class="date"><strong>${issue(p)}</strong><i></i>${day(p)}<i></i>模拟场景</div>
- <h1>${esc(p.title)}</h1>${meta(p)}<div class="prose">${html}</div>
+ <div class="reader"><div><div class="date"><strong>${issue(p)}</strong><i></i>${p.backfill?'补录 · ':''}${day(p)}<i></i>模拟场景</div>
+ <h1>${esc(p.title)}</h1>${meta(p)}<p class="focus"><b>核心考点</b>${esc(focus)} <a href="#part-${headings.length}">练习追问（${p.questions.length}）</a></p>
+ <details class="outline"><summary>解析目录</summary>${outline}</details>
+ <div id="prompt" class="prose">${html}
+ <div class="practice"><h2 id="part-${headings.length}">面试追问</h2><button id="toggle">展开全部答案</button></div>
+ ${practice}<div class="refs">${source}${md.render(p.sources)}</div></div>
  <div class="actions">${marks(p,true)}<a class="btn" href="#">回到顶部 ${icon('arrow-up')}</a></div>
  <div class="neighbors">${neighbor(posts[i+1],'上')}${neighbor(posts[i-1],'下')}</div></div>
- <aside><b>解析目录</b>${headings.map((title,i)=>`<a href="#part-${i+1}">${title}</a>`).join('')}${marks(p,true)}</aside></div>`))
+ <aside><b>解析目录</b>${outline}${marks(p,true)}</aside></div>`))
 }
+write('search.json', JSON.stringify(search))
 console.log('已构建',posts.length,'题，最新一期',posts[0].slot)

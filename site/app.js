@@ -77,17 +77,30 @@ const input=$('input')
 let index
 function search() {
   const query=input.value.trim().toLowerCase().split(/\s+/)
-  const matches=index.filter(item=>{
-    const text=[item.title,item.category,...item.tags].join(' ').toLowerCase()
-    return query.every(q=>text.includes(q))
-  })
+  const matches=[]
+  for (const item of index) {
+    const title=[item.title,item.category,...item.tags,item.focus].join(' ').toLowerCase()
+    const missing=query.filter(q=>!title.includes(q))
+    if (!missing.length) { matches.push({item,rank:0}); continue }
+    const parts=item.sections ?? []
+    const rank=part=>missing.reduce((sum,q)=>sum+
+      (part.label.toLowerCase().includes(q)?3:part.text.toLowerCase().includes(q)?1:0),0)
+    if (!missing.every(q=>parts.some(p=>(p.label+' '+p.text).toLowerCase().includes(q)))) continue
+    const part=parts.reduce((a,b)=>rank(a)>=rank(b)?a:b)
+    matches.push({item,part,rank:1/rank(part)})
+  }
+  matches.sort((a,b)=>a.rank-b.rank)
   const results=$('#matches')
   results.replaceChildren()
   if (!matches.length) results.textContent='没有找到相关题目，试试其他关键词。'
-  for (const item of matches.slice(0,50)) {
+  for (const {item,part} of matches) {
     const a=document.createElement('a')
-    a.href='./'+item.slug+'.html'
+    a.href='./'+item.slug+'.html'+(part?'#'+part.id:'')
     a.textContent=item.title
+    const small=document.createElement('small')
+    small.textContent=part?.label || item.focus
+    a.append(small)
+    a.onclick=()=>dialog.close()
     results.append(a)
   }
 }
@@ -109,3 +122,25 @@ document.addEventListener('keydown',e=>{
     $('#search').click()
   }
 })
+
+const followups=all('.follow')
+if (followups.length) {
+  const toggle=$('#toggle')
+  function syncToggle(){
+    toggle.textContent=followups.every(d=>d.open)?'收起全部答案':'展开全部答案'
+  }
+  toggle.onclick=()=>{
+    const open=!followups.every(d=>d.open)
+    followups.forEach(d=>d.open=open)
+  }
+  followups.forEach(d=>d.ontoggle=syncToggle)
+  function reveal(){
+    const selected=followups.find(d=>'#'+d.id===location.hash)
+    if(selected) {
+      selected.open=true
+      selected.scrollIntoView()
+    }
+  }
+  window.addEventListener('hashchange',reveal)
+  reveal()
+}

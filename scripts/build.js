@@ -1,0 +1,93 @@
+import { readFileSync, writeFileSync, cpSync, rmSync } from 'node:fs'
+import MarkdownIt from 'markdown-it'
+import octicons from '@primer/octicons'
+import { blueprint, thumbnail } from './illustrations.js'
+import { catalog, currentSlot, published } from './catalog.js'
+
+const md = new MarkdownIt()
+const esc = md.utils.escapeHtml
+const posts = published(catalog())
+if (!posts.length) throw Error('没有到期题目')
+if (process.env.GITHUB_EVENT_NAME === 'schedule' && posts[0].slot !== currentSlot()) throw Error('缺少当期题目，请补稿')
+rmSync('dist',{force:true, recursive:true})
+cpSync('site','dist',{recursive:true})
+const write = (file,data) => writeFileSync('dist/'+file,data)
+write('blueprint.svg',blueprint)
+write('licenses.txt', ['lucide-static','@primer/octicons'].map(pkg=>readFileSync('node_modules/'+pkg+'/LICENSE','utf8')).join('\n'))
+const icons = JSON.parse(readFileSync('node_modules/lucide-static/icon-nodes.json'))
+function icon(name) {
+  const path = name==='github' ? octicons['mark-github'].heights[24].path : icons[name].map(([tag,attrs]) =>
+    '<'+tag+' '+Object.entries(attrs).map(([key,val])=>key+'="'+val+'"').join(' ')+'/>').join('')
+  return `<svg aria-hidden="true" class="icon ${name}" viewBox="0 0 24 24">${path}</svg>`
+}
+const isAM = p => p.slot.endsWith('08')
+const issue = p => isAM(p)?'晨题':'晚题'
+const day = p => p.slot.slice(0,10).replaceAll('-','.')
+const marks = (p,label=false) => `<button class="save ${label?'btn':''}" aria-label="收藏" aria-pressed="false" data-save="${p.slug}">${icon('bookmark')}${label?'<span>收藏</span>':''}</button>`
+const meta = p => `<div class="meta">${[p.category,...p.tags].map(x=>'<span>'+esc(x)+'</span>').join('')}<small>${icon('clock')}${p.minutes} 分钟阅读</small></div>`
+const link = p => './'+p.slug+'.html'
+const search = posts.map(p=>({slug:p.slug,title:p.title,category:p.category,tags:p.tags}))
+write('search.json',JSON.stringify(search))
+const brand = '<a class="brand" href="./"><img src="./logo.svg" alt="" width="35" height="35">Architect</a>'
+const pages = [['./','每日一题'],['./library.html','全部题库'],['./saved.html','我的收藏']]
+function shell(title,content,page=-1) {
+ return `<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · Architect 前端架构师面试题</title>
+<meta name="description" content="前端架构师场景面试题，每日早晚更新。围绕架构设计、性能优化与工程化，拆解业务约束、技术选型和上线方案。">
+<link rel="icon" href="./logo.svg">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'light'}catch{}</script>
+<link rel="stylesheet" href="./style.css"><script src="./app.js" defer></script></head>
+<body data-page="${page}">
+<header><div class="wrap bar">${brand}<nav>${pages.map(([url,label],i)=>`<a href="${url}" ${page===i?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
+<div class="tools"><button id="search" aria-label="搜索题目">${icon('search')}<span>搜索题目</span><kbd>⌘ K</kbd></button>
+<button id="theme" aria-label="切换深浅色主题">${icon('moon')}${icon('sun')}</button>
+<a href="https://github.com/8tme/Architect" aria-label="GitHub 仓库" target="_blank" rel="noopener">${icon('github')}</a></div></div></header>
+<main class="wrap">${content}</main>
+<footer class="wrap"><span>Architect · 前端架构师面试题</span>北京时间 08:00 / 20:00 更新</footer>
+<dialog aria-label="搜索题目"><form method="dialog">${icon('search')}<input autocomplete="off" type="search" aria-label="关键词" placeholder="搜索题目、方向或标签" autofocus><button type="button" id="close" aria-label="关闭">${icon('x')}</button></form><div id="matches"></div></dialog>
+<div role="status" id="toast"></div></body></html>`
+}
+function hero(p) {
+ const label = p.slot===currentSlot() ? '今日'+issue(p) : '最新'+issue(p)
+ const title = p.split ? esc(p.title.slice(0,p.split))+'<wbr><br>'+esc(p.title.slice(p.split)) : esc(p.title)
+ return `<section class="hero"><img class="diagram" alt="" src="./blueprint.svg"><div class="copy">
+ <div class="date"><strong>${icon(isAM(p)?'sun':'moon')}${label}</strong><i></i>${day(p)}</div>
+ <h1><a href="${link(p)}">${title}</a></h1>${meta(p)}
+ <div class="actions"><a class="btn primary" href="${link(p)}">查看解析 ${icon('arrow-right')}</a>${marks(p,true)}</div>
+ </div></section>`
+}
+function row(p) {
+ return `<article data-category="${esc(p.category)}" data-id="${p.slug}">${thumbnail(p.category)}
+ <div class="info"><h3><a href="${link(p)}">${esc(p.title)}</a></h3>${meta(p)}</div>
+ <time class="${isAM(p)?'am':'pm'}" datetime="${p.slot.slice(0,10)}T${p.slot.slice(-2)}:00:00+08:00">${icon(isAM(p)?'sun':'moon')}${day(p)}</time>${marks(p)}</article>`
+}
+for(const [i,[url,title]] of pages.entries()) {
+ const items = i===0 ? posts.slice(1) : posts
+ const categories = [...new Set(items.map(p=>p.category))]
+ write(i===0?'index.html':url.slice(2),shell(title,`
+ ${i===0?hero(posts[0]):''}
+ <section class="archive"><div class="toolbar"><h2>${i===0?'往期题目':title}</h2>
+ <label>${icon('sliders-horizontal')}<select aria-label="题目方向"><option value="">全部方向</option>${categories.map(c=>'<option>'+esc(c)+'</option>').join('')}</select>${icon('chevron-down')}</label>
+ <div class="views"><button data-view="list" aria-label="列表视图">${icon('list')}</button><button data-view="grid" aria-label="网格视图">${icon('layout-grid')}</button></div>
+ </div><div id="questions">${items.map(row).join('')}</div>
+ <p id="empty" hidden>${i===2?'这里还没有收藏，收藏的题目会保存在当前浏览器。':'暂无符合条件的题目。'} <a href="./library.html">浏览全部题库</a></p>
+ <button class="btn" id="more" hidden>加载更多 ${icon('chevron-down')}</button>
+ </section>`,i))
+}
+for(const [i,p] of posts.entries()){
+ const headings=[]
+ const html=md.render(p.body).replace(/<h2>(.*?)<\/h2>/g,(_,t)=>{
+   headings.push(t)
+   return `<h2 id="part-${headings.length}">${t}</h2>`
+ })
+ const neighbor=(other,dir)=>other?`<a href="${link(other)}"><small>${dir}一题</small>${esc(other.title)}</a>`:'<span></span>'
+ write(p.slug+'.html',shell(p.title,`
+ <a class="back" href="./library.html">${icon('chevron-left')} 全部题库</a>
+ <div class="reader"><div><div class="date"><strong>${issue(p)}</strong><i></i>${day(p)}<i></i>模拟场景</div>
+ <h1>${esc(p.title)}</h1>${meta(p)}<div class="prose">${html}</div>
+ <div class="actions">${marks(p,true)}<a class="btn" href="#">回到顶部 ${icon('arrow-up')}</a></div>
+ <div class="neighbors">${neighbor(posts[i+1],'上')}${neighbor(posts[i-1],'下')}</div></div>
+ <aside><b>解析目录</b>${headings.map((title,i)=>`<a href="#part-${i+1}">${title}</a>`).join('')}${marks(p,true)}</aside></div>`))
+}
+console.log('已构建',posts.length,'题，最新一期',posts[0].slot)

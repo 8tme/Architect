@@ -1,0 +1,111 @@
+const $ = selector => document.querySelector(selector)
+const all = selector => [...document.querySelectorAll(selector)]
+const root = document.documentElement
+let timer
+function notify(message) {
+  $('#toast').textContent = message
+  clearTimeout(timer)
+  timer = setTimeout(()=> $('#toast').textContent = '', 1700)
+}
+function get(key, defaultValue) {
+  try { return localStorage.getItem('architect-'+key) || defaultValue }
+  catch {return defaultValue}
+}
+function set(key,value) {
+  try {localStorage.setItem('architect-'+key,value)}
+  catch {notify('浏览器无法保存此设置')}
+}
+$('#theme').onclick = () => {
+  const theme = root.dataset.theme === 'dark' ? 'light':'dark'
+  root.dataset.theme = theme
+  try {localStorage.setItem('theme', theme)} catch {}
+}
+
+let saved = new Set()
+let limit = 10
+const rows = all('article')
+function filter() {
+  if (!$('#questions')) return
+  const category = $('select').value
+  let count = 0
+  for (const row of rows) {
+    const match = (!category || row.dataset.category===category) &&
+      (document.body.dataset.page!=='2' || saved.has(row.dataset.id))
+    row.hidden = !match || ++count>limit
+  }
+  $('#more').hidden = count <= limit
+  $('#empty').hidden = count > 0
+}
+function update() {
+  for(const btn of all('[data-save]')) {
+    const active = saved.has(btn.dataset.save)
+    btn.setAttribute('aria-pressed',active)
+    btn.setAttribute('aria-label',active?'取消收藏':'收藏')
+    if(btn.lastElementChild.tagName==='SPAN') btn.lastElementChild.textContent=active?'已收藏':'收藏'
+  }
+  filter()
+}
+function sync() {
+  try {saved = new Set(JSON.parse(get('saved','[]')))} catch {}
+  update()
+}
+for(const btn of all('[data-save]')) btn.onclick = () => {
+  const id=btn.dataset.save
+  if (saved.delete(id)) notify('已取消收藏')
+  else { saved.add(id); notify('已加入我的收藏') }
+  set('saved',JSON.stringify([...saved]))
+  update()
+}
+sync()
+window.addEventListener('pageshow',sync)
+window.addEventListener('storage',sync)
+if ($('#questions')) {
+  const view = value => {
+    $('#questions').className=value
+    for(const btn of all('[data-view]')) btn.setAttribute('aria-pressed',btn.dataset.view===value)
+  }
+  view(get('view','list'))
+  for (const btn of all('[data-view]')) btn.onclick = () => {
+    set('view',btn.dataset.view)
+    view(btn.dataset.view)
+  }
+  $('select').onchange=()=>{limit=10; filter()}
+  $('#more').onclick=()=>{limit+=10; filter()}
+}
+const dialog=$('dialog')
+const input=$('input')
+let index
+function search() {
+  const query=input.value.trim().toLowerCase().split(/\s+/)
+  const matches=index.filter(item=>{
+    const text=[item.title,item.category,...item.tags].join(' ').toLowerCase()
+    return query.every(q=>text.includes(q))
+  })
+  const results=$('#matches')
+  results.replaceChildren()
+  if (!matches.length) results.textContent='没有找到相关题目，试试其他关键词。'
+  for (const item of matches.slice(0,50)) {
+    const a=document.createElement('a')
+    a.href='./'+item.slug+'.html'
+    a.textContent=item.title
+    results.append(a)
+  }
+}
+$('#search').onclick=async()=>{
+  dialog.showModal()
+  input.select()
+  try {
+    index ??= await (await fetch('./search.json')).json()
+    search()
+  } catch {$('#matches').textContent='题库加载失败，请检查网络后重试。'}
+}
+input.oninput=()=>index && search()
+$('form').onsubmit=e=>{ e.preventDefault(); $('#matches a')?.click() }
+$('#close').onclick=()=>dialog.close()
+dialog.onclick=e=>{if(e.target===dialog) dialog.close()}
+document.addEventListener('keydown',e=>{
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='k'){
+    e.preventDefault()
+    $('#search').click()
+  }
+})

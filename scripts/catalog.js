@@ -10,7 +10,7 @@ export function currentSlot(time = Date.now()) {
 export const offset = (slot, n) => currentSlot(slotTime(slot) + n * 12 * hour)
 
 export function catalog() {
-  const seen = new Set()
+  const seen = new Set(['index','saved','library'])
   const posts = readdirSync('content').filter(name => name.endsWith('.md')).sort().map((name, i) => {
     const slot = name.slice(0,-3)
     const [header, ...rest] = readFileSync('content/' + name,'utf8').split('\n')
@@ -19,7 +19,9 @@ export function catalog() {
     const body = rest.join('\n').trim()
     const assert = (valid, reason) => { if (!valid) throw Error(name + ' ' + reason) }
     assert(/^\d{4}-\d\d-\d\d-(08|20)$/.test(slot) && currentSlot(slotTime(slot)) === slot, '日期或时段错误')
-    assert(/^[a-z][a-z0-9-]+$/.test(slug) && title?.length && category?.length && tags?.length === 2, '元信息错误')
+    const validText = value => typeof value === 'string' && value.trim().length > 0
+    assert(validText(slug) && /^[a-z][a-z0-9-]+$/.test(slug), '无效 slug')
+    assert(Array.isArray(tags) && tags.length===2 && [title,category,...tags].every(validText), '元信息错误')
     for(const key of [slug, title.replace(/[\s\p{P}]/gu,'').toLowerCase()]) {
       assert(!seen.has(key), '重复题目 ' + key)
       seen.add(key)

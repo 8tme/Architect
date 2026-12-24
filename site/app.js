@@ -30,7 +30,7 @@ function filter() {
   let count = 0
   for (const row of rows) {
     const match = (!category || row.dataset.category===category) &&
-      (document.body.dataset.page!=='2' || saved.has(row.dataset.id))
+      (document.body.dataset.page!=='./saved.html' || saved.has(row.dataset.id))
     row.hidden = !match || ++count>limit
   }
   $('#more').hidden = count <= limit
@@ -79,7 +79,7 @@ function search() {
   const query=input.value.trim().toLowerCase().split(/\s+/)
   const matches=[]
   for (const item of index) {
-    const title=[item.title,item.category,...item.tags,item.focus].join(' ').toLowerCase()
+    const title=[item.title,item.category,...item.tags,item.focus,item.series].join(' ').toLowerCase()
     const missing=query.filter(q=>!title.includes(q))
     if (!missing.length) { matches.push({item,rank:0}); continue }
     const parts=item.sections ?? []

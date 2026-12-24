@@ -28,8 +28,14 @@ const meta = p => `<div class="meta">${[p.category,...p.tags].map(x=>'<span>'+es
 const link = p => './'+p.slug+'.html'
 const search = []
 const brand = '<a class="brand" href="./"><img src="./logo.svg" alt="" width="35" height="35">Architect</a>'
-const pages = [['./','每日一题'],['./library.html','全部题库'],['./saved.html','我的收藏']]
-function shell(title,content,page=-1) {
+const aiPosts = posts.filter(p=>p.series==='AI')
+const pages = [
+  ['./','每日一题',posts.slice(1)],
+  ['./library.html','全部题库',posts],
+  ['./ai.html','AI 专题',aiPosts],
+  ['./saved.html','我的收藏',posts]
+]
+function shell(title,content,page='') {
  return `<!DOCTYPE html><html lang="zh-CN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} · Architect 前端架构师面试题</title>
@@ -38,7 +44,7 @@ function shell(title,content,page=-1) {
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'light'}catch{}</script>
 <link rel="stylesheet" href="./style.css"><script src="./app.js" defer></script></head>
 <body data-page="${page}">
-<header><div class="wrap bar">${brand}<nav>${pages.map(([url,label],i)=>`<a href="${url}" ${page===i?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
+<header><div class="wrap bar">${brand}<nav>${pages.map(([url,label])=>`<a href="${url}" ${page===url?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
 <div class="tools"><button id="search" aria-label="搜索题目">${icon('search')}<span>搜索题目</span><kbd>⌘ K</kbd></button>
 <button id="theme" aria-label="切换深浅色主题">${icon('moon')}${icon('sun')}</button>
 <a href="https://github.com/8tme/Architect" aria-label="GitHub 仓库" target="_blank" rel="noopener">${icon('github')}</a></div></div></header>
@@ -61,31 +67,34 @@ function row(p) {
  <div class="info"><h3><a href="${link(p)}">${esc(p.title)}</a></h3>${meta(p)}</div>
  <time class="${isAM(p)?'am':'pm'}" datetime="${p.slot.slice(0,10)}T${p.slot.slice(-2)}:00:00+08:00">${icon(isAM(p)?'sun':'moon')}${p.backfill?'补录 ':''}${day(p)}</time>${marks(p)}</article>`
 }
-for(const [i,[url,title]] of pages.entries()) {
- const items = i===0 ? posts.slice(1) : posts
+for(const [url,title,items] of pages) {
+ const home = url === './'
+ const ai = url === './ai.html'
  const categories = [...new Set(items.map(p=>p.category))]
- write(i===0?'index.html':url.slice(2),shell(title,`
- ${i===0?hero(posts[0]):''}
- <section class="archive"><div class="toolbar"><h2>${i===0?'往期题目':title}</h2>
+ write(home?'index.html':url.slice(2),shell(title,`
+ ${home?hero(posts[0]):''}
+ <section class="archive"><div class="toolbar"><h2>${home?'往期题目':title}</h2>
  <label>${icon('sliders-horizontal')}<select aria-label="题目方向"><option value="">全部方向</option>${categories.map(c=>'<option>'+esc(c)+'</option>').join('')}</select>${icon('chevron-down')}</label>
  <div class="views"><button data-view="list" aria-label="列表视图">${icon('list')}</button><button data-view="grid" aria-label="网格视图">${icon('layout-grid')}</button></div>
- </div><div id="questions">${items.map(row).join('')}</div>
- <p id="empty" hidden>${i===2?'这里还没有收藏，收藏的题目会保存在当前浏览器。':'暂无符合条件的题目。'} <a href="./library.html">浏览全部题库</a></p>
+ </div>
+ ${ai?`<p class="series-info">共 ${items.length} 道场景题，${items.reduce((n,p)=>n+p.questions.length,0)} 道追问。可按技术方向筛选，或从题目里的「练习追问」开始自测。</p>`:''}
+ <div id="questions">${items.map(row).join('')}</div>
+ <p id="empty" hidden>${url==='./saved.html'?'这里还没有收藏，收藏的题目会保存在当前浏览器。':'暂无符合条件的题目。'} <a href="./library.html">浏览全部题库</a></p>
  <button class="btn" id="more" hidden>加载更多 ${icon('chevron-down')}</button>
- </section>`,i))
+ </section>`,url))
 }
 for(const [i,p] of posts.entries()){
  const sections=p.body.split(/^## /m).map((block,i)=>{
    const [label,...lines]=block.trim().split('\n')
    return {id:i?'part-'+i:'prompt',label:i?label:'题干',text:i?lines.join(' '):block}
  })
- const {slug,title,category,tags,focus}=p
+ const {slug,title,category,tags,focus,series}=p
  const practice=p.questions.map(({question,answer},n)=>{
    const id='follow-'+(n+1)
    sections.push({id,label:question,text:answer})
    return `<details class="follow" id="${id}"><summary><small>${n===p.questions.length-1?'迁移':'追问 '+(n+1)}</small>${esc(question)}${icon('chevron-down')}</summary><p>${md.renderInline(answer)}</p></details>`
  }).join('')
- search.push({slug,title,category,tags,focus,sections})
+ search.push({slug,title,category,tags,focus,series,sections})
  const headings=[]
  const html=md.render(p.body).replace(/<h2>(.*?)<\/h2>/g,(_,t)=>{
    headings.push(t)
@@ -95,9 +104,12 @@ for(const [i,p] of posts.entries()){
  const outline=headings.map((t,i)=>`<a href="#part-${i+1}">${t}</a>`).join('')
  const ref=p.reference
  const source=ref?`<p><a href="${esc(ref.url)}">公开面经</a>中涉及${esc(ref.point)}。面经来自社区分享，具体场景、解答和追问由本站编写。</p>`:''
+ const ai = series === 'AI'
+ const related = ai ? aiPosts : posts
+ const pos = ai ? aiPosts.indexOf(p) : i
  const neighbor=(other,dir)=>other?`<a href="${link(other)}"><small>${dir}一题</small>${esc(other.title)}</a>`:'<span></span>'
  write(p.slug+'.html',shell(p.title,`
- <a class="back" href="./library.html">${icon('chevron-left')} 全部题库</a>
+ <a class="back" href="${ai?'./ai.html':'./library.html'}">${icon('chevron-left')} ${ai?'AI 专题':'全部题库'}</a>
  <div class="reader"><div><div class="date"><strong>${issue(p)}</strong><i></i>${p.backfill?'补录 · ':''}${day(p)}<i></i>模拟场景</div>
  <h1>${esc(p.title)}</h1>${meta(p)}<p class="focus"><b>核心考点</b>${esc(focus)} <a href="#part-${headings.length}">练习追问（${p.questions.length}）</a></p>
  <details class="outline"><summary>解析目录</summary>${outline}</details>
@@ -105,7 +117,7 @@ for(const [i,p] of posts.entries()){
  <div class="practice"><h2 id="part-${headings.length}">面试追问</h2><button id="toggle">展开全部答案</button></div>
  ${practice}<div class="refs">${source}${md.render(p.sources)}</div></div>
  <div class="actions">${marks(p,true)}<a class="btn" href="#">回到顶部 ${icon('arrow-up')}</a></div>
- <div class="neighbors">${neighbor(posts[i+1],'上')}${neighbor(posts[i-1],'下')}</div></div>
+ <div class="neighbors">${neighbor(related[pos+1],'上')}${neighbor(related[pos-1],'下')}</div></div>
  <aside><b>解析目录</b>${outline}${marks(p,true)}</aside></div>`))
 }
 write('search.json', JSON.stringify(search))

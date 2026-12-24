@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { currentSlot, published, offset } from './catalog.js'
+import { currentSlot, published, offset, isAISlot } from './catalog.js'
+test('AI 专题每三期一篇，早晚交替且跨年不断档', () => {
+  assert.equal(isAISlot('2026-12-26-20'),false)
+  const slots = Array.from({length:13},(_,i)=>offset('2026-12-27-08',i))
+  assert.deepEqual(slots.filter(isAISlot), [
+    '2026-12-27-08','2026-12-28-20','2026-12-30-08','2026-12-31-20','2027-01-02-08'
+  ])
+})
 test('北京时间早晚边界与跨年', () => {
   for (const [t,slot] of [
     ['2026-12-31T23:59:59Z','2026-12-31-20'],

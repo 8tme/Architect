@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { currentSlot, published, offset, isAISlot } from './catalog.js'
+import { currentSlot, published, offset, isAISlot, shelfPicks } from './catalog.js'
 test('AI 专题每三期一篇，早晚交替且跨年不断档', () => {
   assert.equal(isAISlot('2026-12-26-20'),false)
   const slots = Array.from({length:13},(_,i)=>offset('2026-12-27-08',i))
@@ -23,4 +23,16 @@ test('重复构建只包含到期题目', () => {
   assert.deepEqual(published(posts, now), [posts[0]])
   assert.deepEqual(published(posts, now), published(posts, now))
   assert.deepEqual(published(posts, now+3600000), posts)
+})
+test('首页精选栏优先覆盖不同技术方向再补足剩余名额', () => {
+  const sample = [
+    {slug:'a', category:'架构设计', featured:true},
+    {slug:'b', category:'架构设计', featured:true},
+    {slug:'c', category:'性能优化', featured:false},
+    {slug:'d', category:'性能优化', featured:true},
+    {slug:'e', category:'工程化', featured:true},
+    {slug:'f', category:'稳定性', featured:true},
+    {slug:'g', category:'数据与状态', featured:true}
+  ]
+  assert.deepEqual(shelfPicks(sample, 6).map(p=>p.slug), ['a','d','e','f','g','b'])
 })

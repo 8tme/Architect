@@ -23,7 +23,7 @@ $('#theme').onclick = () => {
 
 let saved = new Set()
 let limit = 10
-const rows = all('article')
+const rows = all('#questions article')
 function filter() {
   if (!$('#questions')) return
   const category = $('select').value
@@ -79,7 +79,7 @@ function search() {
   const query=input.value.trim().toLowerCase().split(/\s+/)
   const matches=[]
   for (const item of index) {
-    const title=[item.title,item.category,...item.tags,item.focus,item.series].join(' ').toLowerCase()
+    const title=[item.title,item.category,...item.tags,item.focus,item.series,item.featured?'精选':'',item.featuredReason].join(' ').toLowerCase()
     const missing=query.filter(q=>!title.includes(q))
     if (!missing.length) { matches.push({item,rank:0}); continue }
     const parts=item.sections ?? []

@@ -14,7 +14,7 @@ export function isAISlot(slot) {
   return gap >= 0 && gap % (36 * hour) === 0
 }
 export function catalog() {
-  const seen = new Set(['index','saved','library','ai'])
+  const seen = new Set(['index','saved','library','ai','featured'])
   const posts = readdirSync('content').filter(name => name.endsWith('.md')).sort().map((name, i) => {
     const slot = name.slice(0,-3)
     const [header, ...rest] = readFileSync('content/' + name,'utf8').split('\n')
@@ -33,6 +33,8 @@ export function catalog() {
     const chars = body.replace(/\s|https?:\S+/g,'').length
     assert(validText(meta.focus), '缺少核心考点')
     assert(meta.series === undefined || meta.series === 'AI', '未知专题')
+    assert(meta.featured === undefined || typeof meta.featured === 'boolean', '精选标记必须为布尔值')
+    assert(meta.featuredReason === undefined || validText(meta.featuredReason), '精选理由不能为空')
     if (meta.reference) assert(validText(meta.reference.point) && /^https:\/\//.test(meta.reference.url), '面经参考缺少考点或链接')
     const [analysis, practice] = body.split(/^## 面试追问\s*$/m)
     assert(chars >= 1100 && /^## .*落地/m.test(analysis) && practice && /\]\(https:\/\//.test(practice), '请补足解析、落地方案、追问与参考资料')
@@ -53,3 +55,22 @@ export function catalog() {
   return posts.reverse()
 }
 export const published = (posts, now = Date.now()) => posts.filter(p => p.slot <= currentSlot(now))
+export function shelfPicks(posts, max = 6) {
+  const featured = posts.filter(p => p.featured)
+  const picked = []
+  const used = new Set()
+  const seenCat = new Set()
+  for (const p of featured) {
+    if (picked.length >= max) break
+    if (!seenCat.has(p.category)) {
+      seenCat.add(p.category)
+      used.add(p.slug)
+      picked.push(p)
+    }
+  }
+  for (const p of featured) {
+    if (picked.length >= max) break
+    if (!used.has(p.slug)) picked.push(p)
+  }
+  return picked
+}

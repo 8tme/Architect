@@ -1,6 +1,6 @@
 # Architect
 
-[在线阅读](https://8tme.github.io/Architect/) · [AI 专题](https://8tme.github.io/Architect/ai.html) · [全部题库](https://8tme.github.io/Architect/library.html) · [发布记录](https://github.com/8tme/Architect/actions/workflows/pages.yml)
+[在线阅读](https://8tme.github.io/Architect/) · [高阶精选](https://8tme.github.io/Architect/featured.html) · [AI 专题](https://8tme.github.io/Architect/ai.html) · [全部题库](https://8tme.github.io/Architect/library.html) · [发布记录](https://github.com/8tme/Architect/actions/workflows/pages.yml)
 
 面向前端架构师的中文场景面试题。读者可以先按题干推演，再对照解析中的技术取舍、实施步骤、上线验证和追问。所有题目均为模拟案例，文中的容量和性能数字是题设或估算。题库支持按考点、正文和追问搜索，点击结果可跳到命中小节。每道题末尾均有可逐一展开的追问，最后一道用于检验能否迁移到新场景。标注“补录”的日期表示归档位置。收藏与主题保存在本机浏览器。
 
@@ -10,6 +10,10 @@
 - [构建器](scripts/build.js) 按北京时间筛选到期文件，生成 HTML 和搜索索引，只上传 dist。重复运行不会重复发题。未来稿件在公开仓库可见，网站提前构建不会收录它们。
 - 另有本机 Codex 定时任务，在北京时间 09:00 和 21:00 检查库存，正常每次补一篇，滚动保留接下来四个档位。它依赖该设备上的 Codex、网络及 GitHub 登录。克隆代码不会复制本机任务。
 - 电脑离线时，GitHub 仍能发布已有库存。若库存耗尽，定时构建报错，线上保留上次成功版本。恢复后从最早空档起补齐，推送会自动部署所有到期稿件。若 GitHub 定时触发延迟或漏跑，可在发布记录里手动运行工作流。
+
+## 高阶精选
+
+首行 JSON 中增加 `"featured":true` 和 `"featuredReason":"..."` 即可进入首页精选栏与独立精选页（`featured.html`）。精选页与站内搜索同样只收录已经到期的题目。
 
 ## AI 专题
 
